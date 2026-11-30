@@ -286,6 +286,12 @@ class POS_Product {
 	 */
 	public $vt_warranty_no = 'N';
 	/**
+	 * The product's effective warranty as text (own or default), e.g. "Warranty: 6 Months".
+	 *
+	 * @var string
+	 */
+	public $vt_wr_text = '';
+	/**
 	 * Company the product is bought from (current value; each order line keeps its own copy).
 	 *
 	 * @var string
@@ -1126,6 +1132,18 @@ class POS_Product {
 		$visibility_product       = $product->get_parent_id() ? wc_get_product( $product->get_parent_id() ) : $product;
 		$pos_product->vt_hide_web = $visibility_product && 'hidden' === $visibility_product->get_catalog_visibility() ? 'Y' : 'N';
 		$own_warranty             = $visibility_product ? $visibility_product->get_meta( '_warranty' ) : '';
+		if ( $visibility_product ) {
+			try {
+				$wr_id    = $visibility_product->get_id();
+				$wr_value = function_exists( 'warranty_get_product_warranty' ) ? warranty_get_product_warranty( $wr_id ) : $own_warranty;
+				$pos_product->vt_wr_text = POS_Order_Item::warranty_to_text( $wr_value );
+				if ( '' === $pos_product->vt_wr_text && ! empty( $own_warranty ) ) {
+					$pos_product->vt_wr_text = POS_Order_Item::warranty_to_text( $own_warranty );
+				}
+			} catch ( \Throwable $e ) {
+				$pos_product->vt_wr_text = '';
+			}
+		}
 		$pos_product->vt_bought_from = $visibility_product ? (string) $visibility_product->get_meta( '_vt_bought_from' ) : '';
 		if ( class_exists( 'PCC_SP_Story' ) && $visibility_product ) {
 			$story_id                  = $visibility_product->get_id();

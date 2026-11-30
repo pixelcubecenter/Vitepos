@@ -370,6 +370,31 @@ class POS_Payment {
 					}
 					$total_tax += ( $item['quantity'] * ( $item['tax_amount'] + $item['addon_tax'] ) );
 					$oitem     = new \WC_Order_Item_Product( $item_id );
+					// Warranty changed in the cart for this order only ("Returns and Warranty Requests" format).
+					$vt_wr_type = isset( $item['vt_wr_type'] ) ? (string) $item['vt_wr_type'] : '';
+					if ( in_array( $vt_wr_type, array( 'none', 'limited', 'lifetime' ), true ) ) {
+						if ( 'none' === $vt_wr_type ) {
+							$vt_wr = array( 'type' => 'no_warranty' );
+						} elseif ( 'lifetime' === $vt_wr_type ) {
+							$vt_wr = array(
+								'type'   => 'included_warranty',
+								'label'  => 'Warranty',
+								'length' => 'lifetime',
+							);
+						} else {
+							$vt_wr_unit = isset( $item['vt_wr_duration'] ) ? strtolower( (string) $item['vt_wr_duration'] ) : 'months';
+							$vt_wr      = array(
+								'type'     => 'included_warranty',
+								'label'    => 'Warranty',
+								'length'   => 'limited',
+								'value'    => max( 1, intval( isset( $item['vt_wr_value'] ) ? $item['vt_wr_value'] : 1 ) ),
+								'duration' => in_array( $vt_wr_unit, array( 'days', 'weeks', 'months', 'years' ), true ) ? $vt_wr_unit : 'months',
+							);
+						}
+						$oitem->update_meta_data( '_item_warranty', $vt_wr );
+						$oitem->delete_meta_data( '_item_warranty_selected' );
+						$this->order->add_order_note( $oitem->get_name() . ': warranty set for this order to ' . ( 'no_warranty' === $vt_wr['type'] ? 'No warranty' : POS_Order_Item::warranty_to_text( $vt_wr ) ) );
+					}
 					if ( ! empty( $item['attributes'] ) && is_array( $item['attributes'] ) ) {
 						$oitem->add_meta_data( '_vtp_attributes', $item['attributes'] );
 					}

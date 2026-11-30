@@ -359,6 +359,16 @@ class POS_Order {
 					$dis_fee_obj->val         = floatval( $item->get_meta( '_vtp_cal_val' ) );
 					$dis_fee_obj->amount      = floatval( $item->get_meta( '_vtp_cal_amount' ) );
 					$dis_fee_obj->is_delivery = 'Y' === $item->get_meta( '_vtp_is_delivery' ) ? 'Y' : 'N';
+					if ( ! $item->meta_exists( '_vtp_cal_type' ) && ! $item->meta_exists( '_vtp_custom_type' ) ) {
+						// A fee added by another plugin (e.g. Checkout Field Editor's delivery by city):
+						// VitePOS has no amount saved for it, so use the line total. Positive ones are delivery.
+						$fee_total                = (float) $item->get_total();
+						$dis_fee_obj->type        = 'F';
+						$dis_fee_obj->val         = abs( $fee_total );
+						$dis_fee_obj->amount      = abs( $fee_total );
+						$dis_fee_obj->title       = $item->get_name();
+						$dis_fee_obj->is_delivery = $fee_total > 0 ? 'Y' : 'N';
+					}
 					if ( $item->meta_exists( '_vtp_custom_type' ) ) {
 						$dis_fee_obj->title      = $item->get_meta( '_vtp_title' );
 						$dis_fee_obj->rule_type  = $item->get_meta( '_vtp_custom_type' );
