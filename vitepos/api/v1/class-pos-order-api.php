@@ -675,7 +675,8 @@ class Pos_Order_Api extends API_Base {
 		$order_data         = POS_Order::get_from_woo_order( $order );
 		// Profit is only sent after the PIN was entered on "Show PROF".
 		$order_data->profit = self::profit_unlocked() ? self::get_order_profit( $order ) : null;
-		$order_data->online_status = 'Y' === $order->get_meta( '_is_vitepos' ) ? 'No' : 'Yes';
+		// Online: website orders, and POS orders marked "Online Order" at checkout.
+		$order_data->online_status = 'Y' === $order->get_meta( '_is_vitepos' ) && 'Y' !== $order->get_meta( '_vt_online_order' ) ? 'No' : 'Yes';
 		$order_data->vt_items = array();
 		foreach ( $order->get_items() as $item_id => $item ) {
 			if ( $item instanceof \WC_Order_Item_Product ) {
