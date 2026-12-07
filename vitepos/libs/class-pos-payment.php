@@ -501,6 +501,18 @@ class POS_Payment {
 			if ( 'Y' === (string) $this->get_payload( 'vt_online_order', 'N' ) ) {
 				$this->add_meta_data( '_vt_online_order', 'Y' );
 			}
+			// Payment method shown on the receipt: "Online Digital Payment" wins over "Online Order".
+			$vt_pay_label = '';
+			if ( 'Y' === (string) $this->get_payload( 'vt_digital_payment', 'N' ) ) {
+				$this->add_meta_data( '_vt_digital_payment', 'Y' );
+				$vt_pay_label = 'Master Card Or Digital Payment';
+			} elseif ( 'Y' === (string) $this->get_payload( 'vt_online_order', 'N' ) ) {
+				$vt_pay_label = 'Cash on delivery';
+			}
+			if ( '' !== $vt_pay_label ) {
+				$this->add_meta_data( '_vt_pay_label', $vt_pay_label );
+				$this->order->set_payment_method_title( $vt_pay_label );
+			}
 			if ( $this->get_payload( 'custom_fields', '' ) != '' ) {
 				if ( ! Mapbd_Pos_Custom_Field::validate_custom_fields(
 					$this->get_payload( 'custom_fields', array() ),

@@ -465,6 +465,18 @@ class POS_Order {
 			 * @since 2.1
 			 */
 			$v_order->payment_list = apply_filters( 'vitepos/filter/order/payment-list', $v_order->payment_list, $order );
+			// "Online Order" / "Online Digital Payment" chosen at checkout: print that as the payment method.
+			$v_order->vt_pay_label = (string) $order->get_meta( '_vt_pay_label' );
+			if ( '' !== $v_order->vt_pay_label && is_array( $v_order->payment_list ) ) {
+				foreach ( $v_order->payment_list as &$vt_pay_item ) {
+					if ( is_array( $vt_pay_item ) ) {
+						$vt_pay_item['name'] = $v_order->vt_pay_label;
+					} elseif ( is_object( $vt_pay_item ) ) {
+						$vt_pay_item->name = $v_order->vt_pay_label;
+					}
+				}
+				unset( $vt_pay_item );
+			}
 
 			$v_order->is_paid      = $order->get_meta( '_vt_is_paid' );
 			$v_order->is_user_paid = ! empty( $order->get_meta( '_vtu_paid' ) ) ? $order->get_meta( '_vtu_paid' ) : 'N';
