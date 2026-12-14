@@ -60,6 +60,7 @@ class Pos_Order_Api extends API_Base {
 		$this->register_rest_route( 'POST', 'cart-profit', array( $this, 'cart_profit' ) );
 		$this->register_rest_route( 'POST', 'profit-unlock', array( $this, 'profit_unlock' ) );
 		$this->register_rest_route( 'POST', 'profit-lock', array( $this, 'profit_lock' ) );
+		$this->register_rest_route( 'POST', 'profit-summary', array( $this, 'profit_summary' ) );
 		$this->register_rest_route( 'POST', 'online-processing-count', array( $this, 'online_processing_count' ) );
 		$this->register_rest_route( 'POST', 'complete-order', array( $this, 'pay_first_complete_order' ) );
 		$this->register_rest_route( 'GET', 'details/(?P<id>\d+)', array( $this, 'order_details' ) );
@@ -91,6 +92,7 @@ class Pos_Order_Api extends API_Base {
 			case 'online-list':
 				return current_user_can( 'order-online' );
 			case 'order-list':
+			case 'profit-summary':
 				return current_user_can( 'order-list' );
 			case 'update-sale-status':
 				return current_user_can( 'order-change-status' );
@@ -656,7 +658,7 @@ class Pos_Order_Api extends API_Base {
 		return array(
 			'pending'    => 'Pending payment',
 			'processing' => 'Processing',
-			'on-hold'    => 'On hold',
+			'on-hold'    => 'On The Way',
 			'completed'  => 'Completed',
 			'cancelled'  => 'Cancelled',
 			'refunded'   => 'Refunded',
@@ -675,7 +677,8 @@ class Pos_Order_Api extends API_Base {
 		$order_data         = POS_Order::get_from_woo_order( $order );
 		// Profit is only sent after the PIN was entered on "Show PROF".
 		$order_data->profit = self::profit_unlocked() ? self::get_order_profit( $order ) : null;
-		$order_data->online_status = 'Y' === $order->get_meta( '_is_vitepos' ) ? 'No' : 'Yes';
+		// Online: website orders, and POS orders marked "Online Order" at checkout.
+		$order_data->online_status = 'Y' === $order->get_meta( '_is_vitepos' ) && 'Y' !== $order->get_meta( '_vt_online_order' ) ? 'No' : 'Yes';
 		$order_data->vt_items = array();
 		foreach ( $order->get_items() as $item_id => $item ) {
 			if ( $item instanceof \WC_Order_Item_Product ) {
@@ -871,6 +874,56 @@ class Pos_Order_Api extends API_Base {
 		}
 		set_transient( 'vt_profit_unlock_' . get_current_user_id(), 1, 8 * HOUR_IN_SECONDS );
 		$this->response->set_response( true, '', null );
+		return $this->response->get_response();
+	}
+
+	/**
+	 * "Show PROF" totals: profit of all orders created this month (from the 1st, 00:00) and today
+	 * (from 00:00) up to now, in the site's time zone. Only after the PIN was entered.
+	 *
+	 * @return \Appsbd\V1\libs\API_Response
+	 */
+	public function profit_summary() {
+		if ( ! self::profit_unlocked() ) {
+			$this->add_error( 'Enter the profit PIN first.' );
+			$this->response->set_response( false, '', null );
+			return $this->response->get_response();
+		}
+		$now         = new \DateTimeImmutable( 'now', wp_timezone() );
+		$day_start   = $now->setTime( 0, 0, 0 );
+		$month_start = $now->modify( 'first day of this month' )->setTime( 0, 0, 0 );
+		$order_ids   = wc_get_orders(
+			array(
+				'limit'        => -1,
+				'type'         => 'shop_order',
+				'return'       => 'ids',
+				'date_created' => $month_start->getTimestamp() . '...' . $now->getTimestamp(),
+			)
+		);
+		$month = 0.0;
+		$day   = 0.0;
+		foreach ( (array) $order_ids as $order_id ) {
+			$order = wc_get_order( $order_id );
+			if ( ! ( $order instanceof \WC_Order ) ) {
+				continue;
+			}
+			$profit  = (float) self::get_order_profit( $order );
+			$month  += $profit;
+			$created = $order->get_date_created();
+			if ( $created && $created->getTimestamp() >= $day_start->getTimestamp() ) {
+				$day += $profit;
+			}
+		}
+		$this->response->set_response(
+			true,
+			'',
+			array(
+				'month'  => $month,
+				'day'    => $day,
+				'as_of'  => $now->format( 'Y-m-d H:i' ),
+				'orders' => count( (array) $order_ids ),
+			)
+		);
 		return $this->response->get_response();
 	}
 
