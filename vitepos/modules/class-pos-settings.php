@@ -672,6 +672,7 @@ class POS_Settings extends Vitepos_Module {
 			'cart_profit'          => $vitepos_base . 'order/cart-profit',
 			'profit_unlock'        => $vitepos_base . 'order/profit-unlock',
 			'profit_lock'          => $vitepos_base . 'order/profit-lock',
+			'profit_summary'       => $vitepos_base . 'order/profit-summary',
 			'online_processing_count' => $vitepos_base . 'order/online-processing-count',
 			'import_online_product' => $vitepos_base . 'product/import-online',
 			'product_brands'        => $vitepos_base . 'product/brands',
